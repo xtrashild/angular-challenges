@@ -1,58 +1,51 @@
-import { NgOptimizedImage } from '@angular/common';
-import { Component, inject, input } from '@angular/core';
-import { randStudent, randTeacher } from '../../data-access/fake-http.service';
-import { StudentStore } from '../../data-access/student.store';
-import { TeacherStore } from '../../data-access/teacher.store';
-import { CardType } from '../../model/card.model';
-import { ListItemComponent } from '../list-item/list-item.component';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+    Component,
+    contentChild,
+    Directive,
+    input,
+    output,
+    TemplateRef,
+} from '@angular/core';
+
+@Directive({
+    selector: 'ng-template [card-list-item]',
+})
+export class CardListItemDirective {}
 
 @Component({
-  selector: 'app-card',
-  template: `
-    <div
-      class="flex w-fit flex-col gap-3 rounded-md border-2 border-black p-4"
-      [class]="customClass()">
-      @if (type() === CardType.TEACHER) {
-        <img ngSrc="assets/img/teacher.png" width="200" height="200" />
-      }
-      @if (type() === CardType.STUDENT) {
-        <img ngSrc="assets/img/student.webp" width="200" height="200" />
-      }
+    selector: 'app-card',
+    template: `
+        <ng-content select="img" />
+        <section>
+            @for (item of list(); track item) {
+                <ng-template
+                    [ngTemplateOutlet]="rowTemplate()"
+                    [ngTemplateOutletContext]="{ $implicit: item }" />
+            }
+        </section>
 
-      <section>
-        @for (item of list(); track item) {
-          <app-list-item
-            [name]="item.firstName"
-            [id]="item.id"
-            [type]="type()"></app-list-item>
-        }
-      </section>
-
-      <button
-        class="rounded-sm border border-blue-500 bg-blue-300 p-2"
-        (click)="addNewItem()">
-        Add
-      </button>
-    </div>
-  `,
-  imports: [ListItemComponent, NgOptimizedImage],
+        <button
+            class="rounded-sm border border-blue-500 bg-blue-300 p-2"
+            (click)="added.emit()">
+            Add
+        </button>
+    `,
+    imports: [NgTemplateOutlet],
+    host: {
+        class: 'flex w-fit flex-col gap-3 rounded-md border-2 border-black p-4',
+    },
 })
-export class CardComponent {
-  private teacherStore = inject(TeacherStore);
-  private studentStore = inject(StudentStore);
+export class CardComponent<T> {
+    readonly list = input<T[]>([]);
+    readonly customClass = input('');
+    readonly added = output<void>();
+    readonly delete = output<number>();
+    readonly rowTemplate = contentChild.required(CardListItemDirective, {
+        read: TemplateRef<{ $implicit: T }>,
+    });
 
-  readonly list = input<any[] | null>(null);
-  readonly type = input.required<CardType>();
-  readonly customClass = input('');
-
-  CardType = CardType;
-
-  addNewItem() {
-    const type = this.type();
-    if (type === CardType.TEACHER) {
-      this.teacherStore.addOne(randTeacher());
-    } else if (type === CardType.STUDENT) {
-      this.studentStore.addOne(randStudent());
+    deleteItem(id: number): void {
+        this.delete.emit(id);
     }
-  }
 }
